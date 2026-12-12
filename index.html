@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Etiqueta rápida</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e8eef0);--teal:light-dark(#0b5d63,#4fb3b9);--rule:light-dark(#d5dadd,#2a3437);--soft:light-dark(#eef4f5,#152024)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+h1{font:600 32px/1.05 Georgia,serif;margin:0 0 4px}
+button,input{font:inherit;color:inherit}
+.prev{background:#fff;border:1px solid var(--rule);border-radius:10px;padding:10px;margin:16px 0}
+canvas{width:100%;height:auto;display:block;image-rendering:pixelated}
+label{display:block;font-weight:600;margin:14px 0 6px}
+input[type=text]{width:100%;padding:12px;border:1px solid var(--rule);border-radius:8px;background:var(--soft);font-size:18px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.num{font:700 40px/1 Georgia,serif;color:var(--teal);min-width:80px;text-align:center}
+.btn{min-height:48px;padding:0 18px;border-radius:10px;border:1px solid var(--rule);background:var(--soft);cursor:pointer}
+.big{width:100%;min-height:72px;font-size:24px;font-weight:700;background:var(--teal);color:#fff;border:0;margin-top:18px}
+.big:disabled{opacity:.5}
+#est{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--soft)}
+.chk{display:flex;gap:10px;align-items:center;margin-top:12px}
+.chk input{width:22px;height:22px}
+small{opacity:.75}
+</style>
+</head>
+<body>
+<main>
+<h1>Etiqueta rápida</h1>
+<small>NIIMBOT D110 · rollo de 12 por 40 milímetros</small>
+<div class="prev"><canvas id="cv" width="320" height="96"></canvas></div>
+<label for="txt">Texto</label>
+<input type="text" id="txt" maxlength="40" value="Taller René">
+<div class="chk"><input type="checkbox" id="dobleTxt"><label for="dobleTxt" style="margin:0;font-weight:400">Texto más grande (en dos renglones si es largo)</label></div>
+<label>Número de hoy</label>
+<div class="row">
+<button class="btn" id="menos">−</button>
+<div class="num" id="num">01</div>
+<button class="btn" id="mas">+</button>
+<button class="btn" id="cero">Volver a 01</button>
+</div>
+<button class="btn" id="con" style="margin-top:18px;width:100%">Conectar impresora</button>
+<button class="big" id="imp">Imprimir</button>
+<div id="est">Sin conectar. Prendé la impresora y tocá «Conectar impresora».</div>
+</main>
+<script src="https://unpkg.com/@mmote/niimbluelib@0.0.1-alpha.38/dist/umd/niimbluelib.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d');
+const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fechaTxt=()=>{const d=new Date();return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear()};
+const ls={get(k,v){try{const r=localStorage.getItem(k);return r===null?v:r}catch(e){return v}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let n=1;
+function cargar(){const g=ls.get('cont','');const p=g.split('|');n=(p[0]===hoy())?(parseInt(p[1])||1):1}
+function guardar(){ls.set('cont',hoy()+'|'+n)}
+$('txt').value=ls.get('txt',$('txt').value);
+$('dobleTxt').checked=ls.get('grande','0')==='1';
+cargar();
+function nn(){return String(n).padStart(2,'0')}
+function dibujar(){
+ $('num').textContent=nn();
+ const W=320,H=96;cx.fillStyle='#fff';cx.fillRect(0,0,W,H);cx.fillStyle='#000';cx.textBaseline='middle';
+ const t=$('txt').value.trim();
+ const numW=96;
+ cx.textAlign='center';cx.font='bold 54px Arial,sans-serif';cx.fillText(nn(),W-numW/2-2,40);
+ cx.font='bold 17px Arial,sans-serif';cx.fillText(fechaTxt(),W-numW/2-2,82);
+ cx.fillRect(W-numW-6,6,2,H-12);
+ cx.textAlign='left';const maxW=W-numW-16;
+ let size=$('dobleTxt').checked?40:30;
+ const palabras=t.split(/\s+/);
+ let lineas=[t];
+ cx.font='bold '+size+'px Arial,sans-serif';
+ if(cx.measureText(t).width>maxW&&palabras.length>1){
+  let best=[t],bw=1e9;
+  for(let i=1;i<palabras.length;i++){const a=palabras.slice(0,i).join(' '),b=palabras.slice(i).join(' ');const w=Math.max(cx.measureText(a).width,cx.measureText(b).width);if(w<bw){bw=w;best=[a,b]}}
+  lineas=best;
+ }
+ if(lineas.length>1)size=Math.min(size,38);
+ while(size>10){cx.font='bold '+size+'px Arial,sans-serif';if(Math.max(...lineas.map(l=>cx.measureText(l).width))<=maxW)break;size--}
+ if(lineas.length===1)cx.fillText(lineas[0],6,H/2);
+ else{cx.fillText(lineas[0],6,H/2-size*0.55);cx.fillText(lineas[1],6,H/2+size*0.55)}
+}
+function est(m){$('est').textContent=m}
+$('txt').addEventListener('input',()=>{ls.set('txt',$('txt').value);dibujar()});
+$('dobleTxt').addEventListener('change',()=>{ls.set('grande',$('dobleTxt').checked?'1':'0');dibujar()});
+$('mas').onclick=()=>{cargar();if(n<99)n++;guardar();dibujar()};
+$('menos').onclick=()=>{cargar();if(n>1)n--;guardar();dibujar()};
+$('cero').onclick=()=>{n=1;guardar();dibujar()};
+let cli=null;
+const lib=window.niimbluelib;
+if(!navigator.bluetooth)est('Este navegador no deja usar el Bluetooth. Abrí la página en Chrome de Android.');
+else if(!lib)est('No se pudo cargar la librería de la impresora. Revisá internet.');
+$('con').onclick=async()=>{
+ if(!lib||!navigator.bluetooth){est('No se puede conectar: falta el Bluetooth del navegador.');return}
+ try{
+  est('Buscando la impresora…');
+  cli=new lib.NiimbotBluetoothClient();
+  cli.on('disconnect',()=>{est('Impresora desconectada.');$('con').textContent='Conectar impresora'});
+  await cli.connect();
+  est('Conectada. Ya podés imprimir.');$('con').textContent='Conectada ✓';
+ }catch(e){est('No se pudo conectar: '+(e.message||e));cli=null}
+};
+$('imp').onclick=async()=>{
+ if(!cli){est('Primero tocá «Conectar impresora».');return}
+ cargar();dibujar();
+ $('imp').disabled=true;est('Imprimiendo la número '+nn()+'…');
+ try{
+  const enc=lib.ImageEncoder.encodeCanvas(cv,'left');
+  const tipo=cli.getPrintTaskType()??'D110';
+  const task=cli.abstraction.newPrintTask(tipo,{totalPages:1,density:3,labelType:lib.LabelType.WithGaps,statusPollIntervalMs:100,statusTimeoutMs:8000});
+  await task.printInit();
+  await task.printPage(enc,1);
+  await task.waitForFinished();
+  await cli.abstraction.printEnd();
+  est('Listo, salió la '+nn()+'.');
+  if(n<99)n++;guardar();dibujar();
+ }catch(e){est('Falló la impresión: '+(e.message||e)+'. El número no avanzó.');try{await cli.abstraction.printEnd()}catch(_){}}
+ $('imp').disabled=false;
+};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){cargar();dibujar()}});
+dibujar();
+}
+</script>
+</body>
+</html>
