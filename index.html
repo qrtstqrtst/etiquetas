@@ -44,6 +44,9 @@ small{opacity:.75}
 <button class="btn" id="con" style="margin-top:18px;width:100%">Conectar impresora</button>
 <button class="big" id="imp">Imprimir</button>
 <div id="est">Sin conectar. Prendé la impresora y tocá «Conectar impresora».</div>
+<label for="tam">¿De cuántas etiquetas es tu rollo?</label>
+<div class="row"><input type="text" id="tam" inputmode="numeric" style="width:110px" value="155"><button class="btn" id="sal" style="flex:1">Ver saldo del rollo</button></div>
+<div id="saldo" style="margin-top:10px;font-size:20px;font-weight:600"></div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://unpkg.com/@mmote/niimbluelib@0.0.1-alpha.38/dist/umd/niimbluelib.min.js"></script>
@@ -60,6 +63,8 @@ let n=1;
 function cargar(){const p=ls.get('cont','').split('|');n=(p[0]===hoy())?(parseInt(p[1])||1):1}
 function guardar(){ls.set('cont',hoy()+'|'+n)}
 $('txt').value=ls.get('txt2','');
+$('tam').value=ls.get('tam','155');
+$('tam').addEventListener('input',()=>ls.set('tam',$('tam').value.replace(/\D/g,'')));
 cargar();
 function nn(){return d2(n)}
 function contenidoQR(){const t=$('txt').value.trim();return codigo()+(t?' '+t:'')}
@@ -106,6 +111,17 @@ $('con').onclick=async()=>{
   await cli.connect();
   est('Conectada. Ya podés imprimir.');$('con').textContent='Conectada ✓';
  }catch(e){est('No se pudo conectar: '+(e.message||e));cli=null}
+};
+$('sal').onclick=async()=>{
+ if(!cli){$('saldo').textContent='Primero conectá la impresora.';return}
+ $('saldo').textContent='Leyendo el chip…';
+ try{
+  const r=await cli.abstraction.rfidInfo();
+  if(!r||r.tagPresent===false){$('saldo').textContent='No encuentro chip en el rollo.';return}
+  const tot=parseInt(r.allPaper),us=parseInt(r.usedPaper),mio=parseInt($('tam').value)||tot;
+  if(isNaN(us)){$('saldo').textContent='El chip respondió: '+JSON.stringify(r);return}
+  $('saldo').textContent='El chip dice: usadas '+us+' de '+tot+'. Quedan '+(tot-us)+'.'+(mio&&mio!==tot?' Según tu rollo de '+mio+', quedan '+(mio-us)+'.':'');
+ }catch(e){$('saldo').textContent='No pude leer el chip: '+(e.message||e)}
 };
 $('imp').onclick=async()=>{
  if(!cli){est('Primero tocá «Conectar impresora».');return}
