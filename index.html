@@ -45,6 +45,9 @@ small{opacity:.75}
 <label style="display:flex;gap:10px;align-items:center;font-weight:400;margin-top:16px"><input type="checkbox" id="leer" style="width:22px;height:22px" checked>Leer el chip antes de cada impresión</label>
 <button class="big" id="imp" style="margin-top:8px">Imprimir</button>
 <div id="est">Sin conectar. Prendé la impresora y tocá «Conectar impresora».</div>
+<label for="lista">Modo lista: una etiqueta por renglón</label>
+<textarea id="lista" rows="5" style="width:100%;padding:12px;border:1px solid var(--rule);border-radius:8px;background:var(--soft);font:16px/1.4 system-ui,sans-serif" placeholder="Pegá acá varias líneas, una por etiqueta"></textarea>
+<button class="btn" id="implista" style="width:100%;margin-top:8px">Imprimir lista</button>
 <label for="tam">¿De cuántas etiquetas es tu rollo?</label>
 <div class="row"><input type="text" id="tam" inputmode="numeric" style="width:110px" value="155"><button class="btn" id="sal" style="flex:1">Ver saldo del rollo</button></div>
 <div id="saldo" style="margin-top:10px;font-size:20px;font-weight:600"></div>
@@ -135,10 +138,8 @@ $('sal').onclick=async()=>{
  if(!cli){$('saldo').textContent='Primero conectá la impresora.';return}
  await leerChip();
 };
-$('imp').onclick=async()=>{
- if(!cli){est('Primero tocá «Conectar impresora».');return}
+async function imprimirUna(){
  cargar();dibujar();
- $('imp').disabled=true;
  if($('leer').checked){
   est('Leyendo el chip…');
   const ok=await leerChip();
@@ -157,8 +158,35 @@ $('imp').onclick=async()=>{
   if(n<99)n++;guardar();
   $('txt').value='';ls.set('txt2','');
   dibujar();
- }catch(e){const m=String(e.message||e);est((/rfid/i.test(m)?'La impresora perdió el chip: acercalo al círculo y probá de nuevo. ':'Falló la impresión: '+m+'. ')+'El número no avanzó.');try{await cli.abstraction.printEnd()}catch(_){}}
- $('imp').disabled=false;
+  return true;
+ }catch(e){const m=String(e.message||e);est((/rfid/i.test(m)?'La impresora perdió el chip: acercalo al círculo y probá de nuevo. ':'Falló la impresión: '+m+'. ')+'El número no avanzó.');try{await cli.abstraction.printEnd()}catch(_){}return false}
+}
+let ocupado=false;
+function bloquear(b){ocupado=b;$('imp').disabled=b;$('implista').disabled=b}
+$('imp').onclick=async()=>{
+ if(!cli){est('Primero tocá «Conectar impresora».');return}
+ if(ocupado)return;bloquear(true);
+ await imprimirUna();
+ bloquear(false);
+};
+$('implista').onclick=async()=>{
+ if(!cli){est('Primero tocá «Conectar impresora».');return}
+ if(ocupado)return;
+ let lineas=$('lista').value.split('\n').map(l=>l.trim()).filter(l=>l);
+ if(!lineas.length){est('La lista está vacía. Pegá una etiqueta por renglón.');return}
+ bloquear(true);
+ const total=lineas.length;
+ for(let k=0;k<total;k++){
+  $('txt').value=lineas[0].slice(0,38);dibujar();
+  if(k>0&&$('leer').checked){for(let i=4;i>0;i--){est('Etiqueta '+(k+1)+' de '+total+': subí el chip… leo en '+i);await new Promise(r=>setTimeout(r,1000))}}
+  else est('Lista: etiqueta '+(k+1)+' de '+total+'…');
+  const ok=await imprimirUna();
+  if(!ok){est($('est').textContent+' La lista quedó frenada: las que faltan siguen en el casillero.');break}
+  lineas.shift();$('lista').value=lineas.join('\n');
+  if(lineas.length)await new Promise(r=>setTimeout(r,800));
+ }
+ if(!lineas.length)est('Lista terminada: salieron '+total+' etiquetas.');
+ bloquear(false);
 };
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){cargar();dibujar()}});
 dibujar();
