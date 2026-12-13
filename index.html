@@ -66,7 +66,7 @@ small{opacity:.75}
 <div class="row"><input type="text" id="tam" inputmode="numeric" style="width:110px" value="155"><button class="btn" id="sal" style="flex:1">Ver saldo del rollo</button></div>
 <div id="saldo" style="margin-top:10px;font-size:20px;font-weight:600"></div>
 </main>
-<div id="aviso" style="display:none;position:fixed;left:0;right:0;bottom:0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));font:700 26px/1.2 Poppins,sans-serif;text-align:center;color:#fff;z-index:9;box-shadow:0 -4px 16px rgba(0,0,0,.25)"></div>
+<div id="aviso" role="button" style="display:none;white-space:pre-line;cursor:pointer;position:fixed;left:0;right:0;bottom:0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));font:700 26px/1.2 Poppins,sans-serif;text-align:center;color:#fff;z-index:9;box-shadow:0 -4px 16px rgba(0,0,0,.25)"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://unpkg.com/@mmote/niimbluelib@0.0.1-alpha.38/dist/umd/niimbluelib.min.js"></script>
 <script>
@@ -155,12 +155,17 @@ $('sal').onclick=async()=>{
 };
 const pausa=ms=>new Promise(r=>setTimeout(r,ms));
 function aviso(t,col,vib){const a=$('aviso');if(!t){a.style.display='none';return}a.textContent=t;a.style.background=col;a.style.display='block';if(vib&&navigator.vibrate)try{navigator.vibrate(vib)}catch(_){}}
+let cancelado=false;
+const PIE='\n✕ tocá acá para cancelar';
+$('aviso').onclick=()=>{if(ocupado&&!imprimiendo){cancelado=true;aviso('CANCELANDO…','#c0392b')}};
+let imprimiendo=false;
 async function esperarChip(pre){
- for(let i=2;i>0;i--){aviso((pre?pre+' · ':'')+'SUBÍ EL CHIP · '+i,'#d35400',i===2?[200,100,200,100,200]:[80]);est('Subí el chip hasta las muescas y mantenelo… '+i);await pausa(800)}
+ for(let i=2;i>0;i--){if(cancelado)return false;aviso((pre?pre+' · ':'')+'SUBÍ EL CHIP · '+i+PIE,'#d35400',i===2?[200,100,200,100,200]:[80]);est('Subí el chip hasta las muescas y mantenelo… '+i);await pausa(800)}
  for(let i=0;i<30;i++){
+  if(cancelado)return false;
   let r=null;try{r=await cli.abstraction.rfidInfo()}catch(_){}
   if(r&&r.tagPresent!==false){await leerChip();return true}
-  aviso((pre?pre+' · ':'')+'SUBÍ EL CHIP','#d35400',i%4===0?[200,100,200]:0);
+  aviso((pre?pre+' · ':'')+'SUBÍ EL CHIP'+PIE,'#d35400',i%4===0?[200,100,200]:0);
   est('Esperando el chip… subilo hasta las muescas ('+(30-i)+')');
   await pausa(500);
  }
@@ -171,10 +176,12 @@ async function imprimirUna(pre){
  if($('leer').checked){
   est('Leyendo el chip…');
   const ok=await esperarChip(pre);
+  if(cancelado){aviso('');est('Impresión cancelada. El número no avanzó.');return false}
   if(!ok){aviso('');est('No apareció el chip a tiempo. El número no avanzó.');return false}
-  for(let i=2;i>0;i--){aviso('SOLTÁ EL CHIP · '+i,'#2e7d32',i===2?[500]:0);est('Chip leído. Soltalo ya… imprimo en '+i);await pausa(700)}
+  for(let i=2;i>0;i--){if(cancelado){aviso('');est('Impresión cancelada. El número no avanzó.');return false}aviso('SOLTÁ EL CHIP · '+i+PIE,'#2e7d32',i===2?[500]:0);est('Chip leído. Soltalo ya… imprimo en '+i);await pausa(700)}
  }
- est('Imprimiendo la número '+nn()+'…');aviso('IMPRIMIENDO '+nn()+'…','#37474f');
+ if(cancelado){aviso('');est('Impresión cancelada.');return false}
+ imprimiendo=true;est('Imprimiendo la número '+nn()+'…');aviso('IMPRIMIENDO '+nn()+'…','#37474f');
  try{
   const enc=lib.ImageEncoder.encodeCanvas(cv,'left');
   const tipo=cli.getPrintTaskType()??'D110';
@@ -187,12 +194,12 @@ async function imprimirUna(pre){
   est('Listo, salió la '+nn()+'.');
   if(n<99)n++;guardar();
   $('txt').value='';ls.set('txt2','');
-  dibujar();aviso('');
+  dibujar();aviso('');imprimiendo=false;
   return true;
- }catch(e){const m=String(e.message||e);est((/rfid/i.test(m)?'La impresora perdió el chip: acercalo al círculo y probá de nuevo. ':'Falló la impresión: '+m+'. ')+'El número no avanzó.');try{await cli.abstraction.printEnd()}catch(_){}aviso('');if(navigator.vibrate)try{navigator.vibrate([400,150,400])}catch(_){};return false}
+ }catch(e){imprimiendo=false;const m=String(e.message||e);est((/rfid/i.test(m)?'La impresora perdió el chip: acercalo al círculo y probá de nuevo. ':'Falló la impresión: '+m+'. ')+'El número no avanzó.');try{await cli.abstraction.printEnd()}catch(_){}aviso('');if(navigator.vibrate)try{navigator.vibrate([400,150,400])}catch(_){};return false}
 }
 let ocupado=false;
-function bloquear(b){ocupado=b;$('imp').disabled=b;$('implista').disabled=b}
+function bloquear(b){ocupado=b;if(b)cancelado=false;$('imp').disabled=b;$('implista').disabled=b}
 $('imp').onclick=async()=>{
  if(!cli){est('Primero tocá «Conectar impresora».');return}
  if(ocupado)return;bloquear(true);
@@ -210,6 +217,7 @@ $('implista').onclick=async()=>{
   $('txt').value=lineas[0].slice(0,38);dibujar();
   est('Lista: etiqueta '+(k+1)+' de '+total+'…');
   const ok=await imprimirUna((k+1)+' DE '+total);
+  if(!ok&&cancelado){est('Lista cancelada: las que faltan siguen en el casillero.');aviso('LISTA CANCELADA','#c0392b',[300]);setTimeout(()=>aviso(''),3000);break}
   if(!ok){est($('est').textContent+' La lista quedó frenada: las que faltan siguen en el casillero.');aviso('LISTA FRENADA · mirá arriba','#c0392b',[300,100,300]);setTimeout(()=>aviso(''),5000);break}
   lineas.shift();$('lista').value=lineas.join('\n');ls.set('lista',$('lista').value);
   if(lineas.length)await pausa(300);
