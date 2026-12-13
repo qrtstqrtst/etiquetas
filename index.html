@@ -45,9 +45,23 @@ small{opacity:.75}
 <label style="display:flex;gap:10px;align-items:center;font-weight:400;margin-top:16px"><input type="checkbox" id="leer" style="width:22px;height:22px" checked>Leer el chip antes de cada impresión</label>
 <button class="big" id="imp" style="margin-top:8px">Imprimir</button>
 <div id="est">Sin conectar. Prendé la impresora y tocá «Conectar impresora».</div>
+<h2 style="font:700 22px/1.2 Poppins,sans-serif;margin:28px 0 4px">Cargar batería probada</h2>
+<small>Dictá con el micrófono del teclado. Cada batería se suma como un renglón a la lista de abajo.</small>
+<label for="fnom">Nombre</label>
+<input type="text" id="fnom" placeholder="Por ejemplo: Bosshart">
+<div class="row" style="align-items:flex-end">
+<div style="flex:1"><label for="fconf">Configuración</label><input type="text" id="fconf" value="10S3P"></div>
+<div style="flex:1"><label for="frp">Resistencia (RP)</label><input type="text" id="frp" inputmode="numeric" placeholder="275"></div>
+</div>
+<label style="display:flex;gap:10px;align-items:center;font-weight:400"><input type="checkbox" id="fbms" style="width:22px;height:22px">Tiene BMS</label>
+<label style="display:flex;gap:10px;align-items:center;font-weight:400;margin-top:4px"><input type="checkbox" id="fcab" style="width:22px;height:22px">Tiene cables</label>
+<label for="fnota">Nota (opcional)</label>
+<input type="text" id="fnota" placeholder="Por ejemplo: incompleto">
+<div id="fprev" style="margin-top:10px;font:600 17px/1.4 ui-monospace,monospace;overflow-wrap:anywhere"></div>
+<button class="btn" id="fadd" style="width:100%;margin-top:8px;font-weight:700">Agregar a la lista</button>
 <label for="lista">Modo lista: una etiqueta por renglón</label>
 <textarea id="lista" rows="5" style="width:100%;padding:12px;border:1px solid var(--rule);border-radius:8px;background:var(--soft);font:16px/1.4 system-ui,sans-serif" placeholder="Pegá acá varias líneas, una por etiqueta"></textarea>
-<button class="btn" id="implista" style="width:100%;margin-top:8px">Imprimir lista</button>
+<div class="row" style="margin-top:8px"><button class="btn" id="implista" style="flex:2">Imprimir lista</button><button class="btn" id="copl" style="flex:1">Copiar lista</button></div>
 <label for="tam">¿De cuántas etiquetas es tu rollo?</label>
 <div class="row"><input type="text" id="tam" inputmode="numeric" style="width:110px" value="155"><button class="btn" id="sal" style="flex:1">Ver saldo del rollo</button></div>
 <div id="saldo" style="margin-top:10px;font-size:20px;font-weight:600"></div>
@@ -182,12 +196,31 @@ $('implista').onclick=async()=>{
   else est('Lista: etiqueta '+(k+1)+' de '+total+'…');
   const ok=await imprimirUna();
   if(!ok){est($('est').textContent+' La lista quedó frenada: las que faltan siguen en el casillero.');break}
-  lineas.shift();$('lista').value=lineas.join('\n');
+  lineas.shift();$('lista').value=lineas.join('\n');ls.set('lista',$('lista').value);
   if(lineas.length)await new Promise(r=>setTimeout(r,800));
  }
  if(!lineas.length)est('Lista terminada: salieron '+total+' etiquetas.');
  bloquear(false);
 };
+function lineaForm(){
+ const v=id=>$(id).value.trim().toUpperCase().replace(/\s+/g,' ');
+ const rp=$('frp').value.replace(/\D/g,'');
+ return [v('fnom'),v('fconf'),rp?'RP'+rp:'',$('fbms').checked?'C/BMS':'S/BMS',$('fcab').checked?'C/CABL':'S/CABL',v('fnota')].filter(x=>x).join(' ');
+}
+function prevForm(){const l=lineaForm(),k=l.length;$('fprev').textContent=l+'  ('+k+' de 38'+(k>38?': muy larga, acortá el nombre o la nota':'')+')';$('fprev').style.color=k>38?'#c0392b':''}
+['fnom','fconf','frp','fnota'].forEach(id=>$(id).addEventListener('input',prevForm));
+['fbms','fcab'].forEach(id=>$(id).addEventListener('change',prevForm));
+$('fconf').value=ls.get('fconf','10S3P');$('fconf').addEventListener('input',()=>ls.set('fconf',$('fconf').value));
+$('lista').value=ls.get('lista','');$('lista').addEventListener('input',()=>ls.set('lista',$('lista').value));
+$('fadd').onclick=()=>{
+ if(!$('fnom').value.trim()){$('fprev').textContent='Falta el nombre.';$('fprev').style.color='#c0392b';return}
+ const l=lineaForm();
+ $('lista').value=($('lista').value.trim()?$('lista').value.trim()+'\n':'')+l;ls.set('lista',$('lista').value);
+ $('fnom').value='';$('frp').value='';$('fnota').value='';$('fbms').checked=false;$('fcab').checked=false;prevForm();
+ $('fprev').textContent='Agregada: '+l;$('fprev').style.color='';$('fnom').focus();
+};
+$('copl').onclick=async()=>{try{await navigator.clipboard.writeText($('lista').value);est('Lista copiada.')}catch(_){est('No pude copiar. Mantené apretado el casillero y copiá a mano.')}};
+prevForm();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){cargar();dibujar()}});
 dibujar();
 if(document.fonts)document.fonts.load('700 34px Poppins').then(dibujar).catch(()=>{});
