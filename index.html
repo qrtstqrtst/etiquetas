@@ -1,1 +1,168 @@
-
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Etiqueta rápida</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e8eef0);--teal:light-dark(#5f8a52,#93b282);--rule:light-dark(#d5dadd,#2a3437);--soft:light-dark(#eef4f5,#152024)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+h1{font:700 30px/1.05 Poppins,sans-serif;margin:0 0 4px}
+button,input{font:inherit;color:inherit}
+.prev{background:#fff;border:1px solid var(--rule);border-radius:10px;padding:10px;margin:16px 0 6px}
+canvas{width:100%;height:auto;display:block;image-rendering:pixelated}
+#qrtxt{font-size:14px;opacity:.75;margin-bottom:6px;overflow-wrap:anywhere}
+label{display:block;font-weight:600;margin:14px 0 6px}
+input[type=text]{width:100%;padding:12px;border:1px solid var(--rule);border-radius:8px;background:var(--soft);font-size:18px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.num{font:700 40px/1 Poppins,sans-serif;color:var(--teal);min-width:80px;text-align:center}
+.btn{min-height:48px;padding:0 18px;border-radius:10px;border:1px solid var(--rule);background:var(--soft);cursor:pointer}
+.big{width:100%;min-height:72px;font-size:24px;font-weight:700;background:var(--teal);color:#fff;border:0;margin-top:18px}
+.big:disabled{opacity:.5}
+#est{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--soft)}
+small{opacity:.75}
+</style>
+</head>
+<body>
+<main>
+<h1>Etiqueta rápida</h1>
+<small>NIIMBOT D110 · rollo de 12 por 40 milímetros</small>
+<div class="prev"><canvas id="cv" width="320" height="96"></canvas></div>
+<div id="qrtxt"></div>
+<label for="txt">Cliente o detalle (va escondido en el código QR)</label>
+<input type="text" id="txt" maxlength="40" placeholder="Por ejemplo: Juan Pérez monopatín">
+<label>Número de hoy</label>
+<div class="row">
+<button class="btn" id="menos">−</button>
+<div class="num" id="num">01</div>
+<button class="btn" id="mas">+</button>
+<button class="btn" id="cero">Volver a 01</button>
+</div>
+<button class="btn" id="con" style="margin-top:18px;width:100%">Conectar impresora</button>
+<label style="display:flex;gap:10px;align-items:center;font-weight:400;margin-top:16px"><input type="checkbox" id="leer" style="width:22px;height:22px" checked>Leer el chip antes de cada impresión</label>
+<button class="big" id="imp" style="margin-top:8px">Imprimir</button>
+<div id="est">Sin conectar. Prendé la impresora y tocá «Conectar impresora».</div>
+<label for="tam">¿De cuántas etiquetas es tu rollo?</label>
+<div class="row"><input type="text" id="tam" inputmode="numeric" style="width:110px" value="155"><button class="btn" id="sal" style="flex:1">Ver saldo del rollo</button></div>
+<div id="saldo" style="margin-top:10px;font-size:20px;font-weight:600"></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://unpkg.com/@mmote/niimbluelib@0.0.1-alpha.38/dist/umd/niimbluelib.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d');
+const TEL='+54 9 261 3827349';
+const d2=x=>String(x).padStart(2,'0');
+const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+d2(d.getMonth()+1)+'-'+d2(d.getDate())};
+const fechaTxt=()=>{const d=new Date();return d2(d.getDate())+'/'+d2(d.getMonth()+1)+'/'+d.getFullYear()};
+const codigo=()=>{const d=new Date();return ''+d.getFullYear()+d2(d.getMonth()+1)+d2(d.getDate())+'-'+nn()};
+const ls={get(k,v){try{const r=localStorage.getItem(k);return r===null?v:r}catch(e){return v}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let n=1;
+function cargar(){const p=ls.get('cont','').split('|');n=(p[0]===hoy())?(parseInt(p[1])||1):1}
+function guardar(){ls.set('cont',hoy()+'|'+n)}
+$('txt').value=ls.get('txt2','');
+$('tam').value=ls.get('tam','155');
+$('leer').checked=ls.get('leer','1')==='1';
+$('leer').addEventListener('change',()=>ls.set('leer',$('leer').checked?'1':'0'));
+$('tam').addEventListener('input',()=>ls.set('tam',$('tam').value.replace(/\D/g,'')));
+cargar();
+function nn(){return d2(n)}
+function contenidoQR(){const t=$('txt').value.trim();return codigo()+(t?' '+t:'')}
+function dibujarQR(txt,x,y,lado){
+ if(!window.qrcode){cx.font='12px Arial';cx.fillText('sin QR',x+10,y+lado/2);return}
+ if(qrcode.stringToBytesFuncs&&qrcode.stringToBytesFuncs['UTF-8'])qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];
+ let q=qrcode(0,'M');q.addData(txt);q.make();
+ if(q.getModuleCount()>33){q=qrcode(0,'L');q.addData(txt);q.make()}
+ const m=q.getModuleCount();const p=Math.max(1,Math.floor(lado/m));const off=Math.floor((lado-p*m)/2);
+ for(let r=0;r<m;r++)for(let c=0;c<m;c++)if(q.isDark(r,c))cx.fillRect(x+off+c*p,y+off+r*p,p,p);
+}
+function dibujar(){
+ $('num').textContent=nn();
+ const W=320,H=96;cx.fillStyle='#fff';cx.fillRect(0,0,W,H);cx.fillStyle='#000';cx.textBaseline='alphabetic';
+ const qtxt=contenidoQR();
+ $('qrtxt').textContent='Dentro del código QR: '+qtxt;
+ dibujarQR(qtxt,4,4,88);
+ const lx=100,lw=112;let s=34;
+ do{cx.font='700 '+s+'px Poppins,Arial,sans-serif';s--}while(cx.measureText('tecnica').width>lw&&s>12);
+ s++;cx.textAlign='left';
+ cx.fillText('qr',lx,36);
+ cx.fillText('tecnica',lx,36+s*0.95);
+ let f=13;do{cx.font='bold '+f+'px Arial,sans-serif';f--}while(cx.measureText(TEL).width>lw&&f>8);
+ cx.fillText(TEL,lx,89);
+ const numW=96;
+ cx.fillRect(W-numW-6,6,2,H-12);
+ cx.textAlign='center';cx.textBaseline='middle';
+ cx.font='bold 54px Arial,sans-serif';cx.fillText(nn(),W-numW/2-2,40);
+ cx.font='bold 17px Arial,sans-serif';cx.fillText(fechaTxt(),W-numW/2-2,82);
+}
+function est(m){$('est').textContent=m}
+$('txt').addEventListener('input',()=>{ls.set('txt2',$('txt').value);dibujar()});
+$('mas').onclick=()=>{cargar();if(n<99)n++;guardar();dibujar()};
+$('menos').onclick=()=>{cargar();if(n>1)n--;guardar();dibujar()};
+$('cero').onclick=()=>{n=1;guardar();dibujar()};
+let cli=null;
+const lib=window.niimbluelib;
+if(!navigator.bluetooth)est('Este navegador no deja usar el Bluetooth. Abrí la página en Chrome de Android.');
+else if(!lib)est('No se pudo cargar la librería de la impresora. Revisá internet.');
+$('con').onclick=async()=>{
+ if(!lib||!navigator.bluetooth){est('No se puede conectar: falta el Bluetooth del navegador.');return}
+ try{
+  est('Buscando la impresora…');
+  cli=new lib.NiimbotBluetoothClient();
+  cli.on('disconnect',()=>{est('Impresora desconectada.');$('con').textContent='Conectar impresora'});
+  await cli.connect();
+  est('Conectada. Ya podés imprimir.');$('con').textContent='Conectada ✓';
+ }catch(e){est('No se pudo conectar: '+(e.message||e));cli=null}
+};
+async function leerChip(){
+ $('saldo').textContent='Leyendo el chip…';
+ try{
+  const r=await cli.abstraction.rfidInfo();
+  if(!r||r.tagPresent===false){$('saldo').textContent='No encuentro el chip. Apoyá el botón con el chip en el círculo marcado.';return false}
+  const tot=parseInt(r.allPaper),us=parseInt(r.usedPaper),mio=parseInt($('tam').value)||tot;
+  if(isNaN(us)){$('saldo').textContent='El chip respondió: '+JSON.stringify(r);return true}
+  $('saldo').textContent='El chip dice: usadas '+us+' de '+tot+'. Quedan '+(tot-us)+'.'+(mio&&mio!==tot?' Según tu rollo de '+mio+', quedan '+(mio-us)+'.':'');
+  return true;
+ }catch(e){$('saldo').textContent='No pude leer el chip: '+(e.message||e);return false}
+}
+$('sal').onclick=async()=>{
+ if(!cli){$('saldo').textContent='Primero conectá la impresora.';return}
+ await leerChip();
+};
+$('imp').onclick=async()=>{
+ if(!cli){est('Primero tocá «Conectar impresora».');return}
+ cargar();dibujar();
+ $('imp').disabled=true;
+ if($('leer').checked){
+  est('Leyendo el chip…');
+  const ok=await leerChip();
+  if(!ok){est('No encontré el chip. Acercá el botón con el chip al círculo marcado y tocá Imprimir de nuevo.');$('imp').disabled=false;return}
+  for(let i=3;i>0;i--){est('Chip leído. Soltalo ya… imprimo en '+i);await new Promise(r=>setTimeout(r,1000))}
+ }
+ est('Imprimiendo la número '+nn()+'…');
+ try{
+  const enc=lib.ImageEncoder.encodeCanvas(cv,'left');
+  const tipo=cli.getPrintTaskType()??'D110';
+  const task=cli.abstraction.newPrintTask(tipo,{totalPages:1,density:3,labelType:lib.LabelType.WithGaps,statusPollIntervalMs:100,statusTimeoutMs:8000});
+  await task.printInit();
+  await task.printPage(enc,1);
+  await task.waitForFinished();
+  await cli.abstraction.printEnd();
+  est('Listo, salió la '+nn()+'.');
+  if(n<99)n++;guardar();
+  $('txt').value='';ls.set('txt2','');
+  dibujar();
+ }catch(e){const m=String(e.message||e);est((/rfid/i.test(m)?'La impresora perdió el chip: acercalo al círculo y probá de nuevo. ':'Falló la impresión: '+m+'. ')+'El número no avanzó.');try{await cli.abstraction.printEnd()}catch(_){}}
+ $('imp').disabled=false;
+};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){cargar();dibujar()}});
+dibujar();
+if(document.fonts)document.fonts.load('700 34px Poppins').then(dibujar).catch(()=>{});
+}
+</script>
+</body>
+</html>
