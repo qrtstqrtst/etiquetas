@@ -55,7 +55,7 @@ small{opacity:.75}
 {
 const $=id=>document.getElementById(id);
 const cv=$('cv'),cx=cv.getContext('2d');
-const TEL='2613827349';
+const TEL='261 3827349';
 const d2=x=>String(x).padStart(2,'0');
 const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+d2(d.getMonth()+1)+'-'+d2(d.getDate())};
 const fechaTxt=()=>{const d=new Date();return d2(d.getDate())+'/'+d2(d.getMonth()+1)+'/'+d.getFullYear()};
@@ -92,7 +92,7 @@ function dibujar(){
  s++;cx.textAlign='left';
  cx.fillText('qr',lx,33);
  cx.fillText('tecnica',lx,33+s*0.95);
- cx.font='16px Arial,sans-serif';
+ cx.font='20px Arial,sans-serif';
  const tw=cx.measureText(TEL).width,sx=Math.min(1,118/tw);
  cx.save();cx.translate(lx,90);cx.scale(sx,1);cx.fillText(TEL,0,0);cx.restore();
  const numW=96;
