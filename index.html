@@ -42,7 +42,8 @@ small{opacity:.75}
 <button class="btn" id="cero">Volver a 01</button>
 </div>
 <button class="btn" id="con" style="margin-top:18px;width:100%">Conectar impresora</button>
-<button class="big" id="imp">Imprimir</button>
+<label style="display:flex;gap:10px;align-items:center;font-weight:400;margin-top:16px"><input type="checkbox" id="leer" style="width:22px;height:22px" checked>Leer el chip antes de cada impresión</label>
+<button class="big" id="imp" style="margin-top:8px">Imprimir</button>
 <div id="est">Sin conectar. Prendé la impresora y tocá «Conectar impresora».</div>
 <label for="tam">¿De cuántas etiquetas es tu rollo?</label>
 <div class="row"><input type="text" id="tam" inputmode="numeric" style="width:110px" value="155"><button class="btn" id="sal" style="flex:1">Ver saldo del rollo</button></div>
@@ -65,6 +66,8 @@ function cargar(){const p=ls.get('cont','').split('|');n=(p[0]===hoy())?(parseIn
 function guardar(){ls.set('cont',hoy()+'|'+n)}
 $('txt').value=ls.get('txt2','');
 $('tam').value=ls.get('tam','155');
+$('leer').checked=ls.get('leer','1')==='1';
+$('leer').addEventListener('change',()=>ls.set('leer',$('leer').checked?'1':'0'));
 $('tam').addEventListener('input',()=>ls.set('tam',$('tam').value.replace(/\D/g,'')));
 cargar();
 function nn(){return d2(n)}
@@ -115,21 +118,32 @@ $('con').onclick=async()=>{
   est('Conectada. Ya podés imprimir.');$('con').textContent='Conectada ✓';
  }catch(e){est('No se pudo conectar: '+(e.message||e));cli=null}
 };
-$('sal').onclick=async()=>{
- if(!cli){$('saldo').textContent='Primero conectá la impresora.';return}
+async function leerChip(){
  $('saldo').textContent='Leyendo el chip…';
  try{
   const r=await cli.abstraction.rfidInfo();
-  if(!r||r.tagPresent===false){$('saldo').textContent='No encuentro chip en el rollo.';return}
+  if(!r||r.tagPresent===false){$('saldo').textContent='No encuentro el chip. Apoyá el botón con el chip en el círculo marcado.';return false}
   const tot=parseInt(r.allPaper),us=parseInt(r.usedPaper),mio=parseInt($('tam').value)||tot;
-  if(isNaN(us)){$('saldo').textContent='El chip respondió: '+JSON.stringify(r);return}
+  if(isNaN(us)){$('saldo').textContent='El chip respondió: '+JSON.stringify(r);return true}
   $('saldo').textContent='El chip dice: usadas '+us+' de '+tot+'. Quedan '+(tot-us)+'.'+(mio&&mio!==tot?' Según tu rollo de '+mio+', quedan '+(mio-us)+'.':'');
- }catch(e){$('saldo').textContent='No pude leer el chip: '+(e.message||e)}
+  return true;
+ }catch(e){$('saldo').textContent='No pude leer el chip: '+(e.message||e);return false}
+}
+$('sal').onclick=async()=>{
+ if(!cli){$('saldo').textContent='Primero conectá la impresora.';return}
+ await leerChip();
 };
 $('imp').onclick=async()=>{
  if(!cli){est('Primero tocá «Conectar impresora».');return}
  cargar();dibujar();
- $('imp').disabled=true;est('Imprimiendo la número '+nn()+'…');
+ $('imp').disabled=true;
+ if($('leer').checked){
+  est('Leyendo el chip…');
+  const ok=await leerChip();
+  if(!ok){est('No encontré el chip. Acercá el botón con el chip al círculo marcado y tocá Imprimir de nuevo.');$('imp').disabled=false;return}
+  for(let i=3;i>0;i--){est('Chip leído. Soltalo ya… imprimo en '+i);await new Promise(r=>setTimeout(r,1000))}
+ }
+ est('Imprimiendo la número '+nn()+'…');
  try{
   const enc=lib.ImageEncoder.encodeCanvas(cv,'left');
   const tipo=cli.getPrintTaskType()??'D110';
@@ -142,7 +156,7 @@ $('imp').onclick=async()=>{
   if(n<99)n++;guardar();
   $('txt').value='';ls.set('txt2','');
   dibujar();
- }catch(e){est('Falló la impresión: '+(e.message||e)+'. El número no avanzó.');try{await cli.abstraction.printEnd()}catch(_){}}
+ }catch(e){const m=String(e.message||e);est((/rfid/i.test(m)?'La impresora perdió el chip: acercalo al círculo y probá de nuevo. ':'Falló la impresión: '+m+'. ')+'El número no avanzó.');try{await cli.abstraction.printEnd()}catch(_){}}
  $('imp').disabled=false;
 };
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){cargar();dibujar()}});
