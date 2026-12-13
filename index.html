@@ -156,13 +156,13 @@ $('sal').onclick=async()=>{
 const pausa=ms=>new Promise(r=>setTimeout(r,ms));
 function aviso(t,col,vib){const a=$('aviso');if(!t){a.style.display='none';return}a.textContent=t;a.style.background=col;a.style.display='block';if(vib&&navigator.vibrate)try{navigator.vibrate(vib)}catch(_){}}
 async function esperarChip(pre){
- for(let i=4;i>0;i--){aviso((pre?pre+' · ':'')+'SUBÍ EL CHIP · '+i,'#d35400',i===4?[200,100,200,100,200]:[80]);est('Subí el chip hasta las muescas y mantenelo… '+i);await pausa(1000)}
+ for(let i=2;i>0;i--){aviso((pre?pre+' · ':'')+'SUBÍ EL CHIP · '+i,'#d35400',i===2?[200,100,200,100,200]:[80]);est('Subí el chip hasta las muescas y mantenelo… '+i);await pausa(800)}
  for(let i=0;i<30;i++){
   let r=null;try{r=await cli.abstraction.rfidInfo()}catch(_){}
   if(r&&r.tagPresent!==false){await leerChip();return true}
   aviso((pre?pre+' · ':'')+'SUBÍ EL CHIP','#d35400',i%4===0?[200,100,200]:0);
   est('Esperando el chip… subilo hasta las muescas ('+(30-i)+')');
-  await pausa(1000);
+  await pausa(500);
  }
  return false;
 }
@@ -171,8 +171,8 @@ async function imprimirUna(pre){
  if($('leer').checked){
   est('Leyendo el chip…');
   const ok=await esperarChip(pre);
-  if(!ok){aviso('');est('No apareció el chip en 30 segundos. El número no avanzó.');return false}
-  for(let i=3;i>0;i--){aviso('SOLTÁ EL CHIP · '+i,'#2e7d32',i===3?[500]:0);est('Chip leído. Soltalo ya… imprimo en '+i);await pausa(1000)}
+  if(!ok){aviso('');est('No apareció el chip a tiempo. El número no avanzó.');return false}
+  for(let i=2;i>0;i--){aviso('SOLTÁ EL CHIP · '+i,'#2e7d32',i===2?[500]:0);est('Chip leído. Soltalo ya… imprimo en '+i);await pausa(700)}
  }
  est('Imprimiendo la número '+nn()+'…');aviso('IMPRIMIENDO '+nn()+'…','#37474f');
  try{
@@ -212,7 +212,7 @@ $('implista').onclick=async()=>{
   const ok=await imprimirUna((k+1)+' DE '+total);
   if(!ok){est($('est').textContent+' La lista quedó frenada: las que faltan siguen en el casillero.');aviso('LISTA FRENADA · mirá arriba','#c0392b',[300,100,300]);setTimeout(()=>aviso(''),5000);break}
   lineas.shift();$('lista').value=lineas.join('\n');ls.set('lista',$('lista').value);
-  if(lineas.length)await pausa(1500);
+  if(lineas.length)await pausa(300);
  }
  if(!lineas.length){est('Lista terminada: salieron '+total+' etiquetas.');aviso('LISTA TERMINADA ✓','#2e7d32',[200]);setTimeout(()=>aviso(''),3000)}
  bloquear(false);
