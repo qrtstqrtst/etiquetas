@@ -156,6 +156,7 @@ $('sal').onclick=async()=>{
 const pausa=ms=>new Promise(r=>setTimeout(r,ms));
 function aviso(t,col,vib){const a=$('aviso');if(!t){a.style.display='none';return}a.textContent=t;a.style.background=col;a.style.display='block';if(vib&&navigator.vibrate)try{navigator.vibrate(vib)}catch(_){}}
 async function esperarChip(pre){
+ for(let i=4;i>0;i--){aviso((pre?pre+' · ':'')+'SUBÍ EL CHIP · '+i,'#d35400',i===4?[200,100,200,100,200]:[80]);est('Subí el chip hasta las muescas y mantenelo… '+i);await pausa(1000)}
  for(let i=0;i<30;i++){
   let r=null;try{r=await cli.abstraction.rfidInfo()}catch(_){}
   if(r&&r.tagPresent!==false){await leerChip();return true}
@@ -178,16 +179,17 @@ async function imprimirUna(pre){
   const enc=lib.ImageEncoder.encodeCanvas(cv,'left');
   const tipo=cli.getPrintTaskType()??'D110';
   const task=cli.abstraction.newPrintTask(tipo,{totalPages:1,density:3,labelType:lib.LabelType.WithGaps,statusPollIntervalMs:100,statusTimeoutMs:8000});
-  await task.printInit();
-  await task.printPage(enc,1);
-  await task.waitForFinished();
-  await cli.abstraction.printEnd();
+  const conTope=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('la impresora no respondió (¿luz roja?)')),ms))]);
+  await conTope(task.printInit(),10000);
+  await conTope(task.printPage(enc,1),15000);
+  await conTope(task.waitForFinished(),15000);
+  await conTope(cli.abstraction.printEnd(),5000);
   est('Listo, salió la '+nn()+'.');
   if(n<99)n++;guardar();
   $('txt').value='';ls.set('txt2','');
   dibujar();aviso('');
   return true;
- }catch(e){const m=String(e.message||e);est((/rfid/i.test(m)?'La impresora perdió el chip: acercalo al círculo y probá de nuevo. ':'Falló la impresión: '+m+'. ')+'El número no avanzó.');try{await cli.abstraction.printEnd()}catch(_){}aviso('');return false}
+ }catch(e){const m=String(e.message||e);est((/rfid/i.test(m)?'La impresora perdió el chip: acercalo al círculo y probá de nuevo. ':'Falló la impresión: '+m+'. ')+'El número no avanzó.');try{await cli.abstraction.printEnd()}catch(_){}aviso('');if(navigator.vibrate)try{navigator.vibrate([400,150,400])}catch(_){};return false}
 }
 let ocupado=false;
 function bloquear(b){ocupado=b;$('imp').disabled=b;$('implista').disabled=b}
