@@ -33,7 +33,7 @@ small{opacity:.75}
 <div class="prev"><canvas id="cv" width="320" height="96"></canvas></div>
 <div id="qrtxt"></div>
 <label for="txt">Cliente o detalle (va escondido en el código QR)</label>
-<input type="text" id="txt" maxlength="40" placeholder="Por ejemplo: Juan Pérez monopatín">
+<input type="text" id="txt" maxlength="38" placeholder="Por ejemplo: Juan Pérez monopatín">
 <label>Número de hoy</label>
 <div class="row">
 <button class="btn" id="menos">−</button>
@@ -75,8 +75,9 @@ function contenidoQR(){const t=$('txt').value.trim();return codigo()+(t?' '+t:''
 function dibujarQR(txt,x,y,lado){
  if(!window.qrcode){cx.font='12px Arial';cx.fillText('sin QR',x+10,y+lado/2);return}
  if(qrcode.stringToBytesFuncs&&qrcode.stringToBytesFuncs['UTF-8'])qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];
- let q=qrcode(0,'M');q.addData(txt);q.make();
- if(q.getModuleCount()>33){q=qrcode(0,'L');q.addData(txt);q.make()}
+ let q=null;
+ for(const [v,e] of [[3,'M'],[3,'L'],[0,'L']]){try{q=qrcode(v,e);q.addData(txt);q.make();break}catch(_){q=null}}
+ if(!q)return;
  const m=q.getModuleCount();const p=Math.max(1,Math.floor(lado/m));const off=Math.floor((lado-p*m)/2);
  for(let r=0;r<m;r++)for(let c=0;c<m;c++)if(q.isDark(r,c))cx.fillRect(x+off+c*p,y+off+r*p,p,p);
 }
@@ -89,10 +90,11 @@ function dibujar(){
  const lx=100,lw=112;let s=34;
  do{cx.font='700 '+s+'px Poppins,Arial,sans-serif';s--}while(cx.measureText('tecnica').width>lw&&s>12);
  s++;cx.textAlign='left';
- cx.fillText('qr',lx,36);
- cx.fillText('tecnica',lx,36+s*0.95);
- let f=13;do{cx.font='bold '+f+'px Arial,sans-serif';f--}while(cx.measureText(TEL).width>lw&&f>8);
- cx.fillText(TEL,lx,89);
+ cx.fillText('qr',lx,33);
+ cx.fillText('tecnica',lx,33+s*0.95);
+ cx.font='bold 17px Arial,sans-serif';
+ const tw=cx.measureText(TEL).width,sx=Math.min(1,116/tw);
+ cx.save();cx.translate(lx,90);cx.scale(sx,1);cx.fillText(TEL,0,0);cx.restore();
  const numW=96;
  cx.fillRect(W-numW-6,6,2,H-12);
  cx.textAlign='center';cx.textBaseline='middle';
@@ -140,8 +142,7 @@ $('imp').onclick=async()=>{
  if($('leer').checked){
   est('Leyendo el chip…');
   const ok=await leerChip();
-  if(!ok){est('No encontré el chip. Acercá el botón con el chip al círculo marcado y tocá Imprimir de nuevo.');$('imp').disabled=false;return}
-  for(let i=3;i>0;i--){est('Chip leído. Soltalo ya… imprimo en '+i);await new Promise(r=>setTimeout(r,1000))}
+  if(ok){for(let i=3;i>0;i--){est('Chip leído. Soltalo ya… imprimo en '+i);await new Promise(r=>setTimeout(r,1000))}}
  }
  est('Imprimiendo la número '+nn()+'…');
  try{
