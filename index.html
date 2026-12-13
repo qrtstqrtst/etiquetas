@@ -54,6 +54,7 @@ small{opacity:.75}
 {
 const $=id=>document.getElementById(id);
 const cv=$('cv'),cx=cv.getContext('2d');
+const TEL='+54 9 261 3827349';
 const d2=x=>String(x).padStart(2,'0');
 const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+d2(d.getMonth()+1)+'-'+d2(d.getDate())};
 const fechaTxt=()=>{const d=new Date();return d2(d.getDate())+'/'+d2(d.getMonth()+1)+'/'+d.getFullYear()};
@@ -85,8 +86,10 @@ function dibujar(){
  const lx=100,lw=112;let s=34;
  do{cx.font='700 '+s+'px Poppins,Arial,sans-serif';s--}while(cx.measureText('tecnica').width>lw&&s>12);
  s++;cx.textAlign='left';
- cx.fillText('qr',lx,H/2-2);
- cx.fillText('tecnica',lx,H/2-2+s*0.95);
+ cx.fillText('qr',lx,36);
+ cx.fillText('tecnica',lx,36+s*0.95);
+ let f=13;do{cx.font='bold '+f+'px Arial,sans-serif';f--}while(cx.measureText(TEL).width>lw&&f>8);
+ cx.fillText(TEL,lx,89);
  const numW=96;
  cx.fillRect(W-numW-6,6,2,H-12);
  cx.textAlign='center';cx.textBaseline='middle';
