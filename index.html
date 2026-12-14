@@ -58,7 +58,7 @@ small{opacity:.75}
 <label for="fnota">Nota (opcional)</label>
 <input type="text" id="fnota" placeholder="Por ejemplo: incompleto">
 <div id="fprev" style="margin-top:10px;font:600 17px/1.4 ui-monospace,monospace;overflow-wrap:anywhere"></div>
-<button class="btn" id="fadd" style="width:100%;margin-top:8px;font-weight:700">Agregar a la lista</button>
+<div class="row" style="margin-top:8px"><button class="btn" id="fadd" style="flex:1;font-weight:700">Agregar a la lista</button><button class="btn" id="fimp" style="flex:1;font-weight:700;background:var(--teal);color:#fff;border:0">Imprimir esta</button></div>
 <label for="lista">Modo lista: una etiqueta por renglón</label>
 <textarea id="lista" rows="5" style="width:100%;padding:12px;border:1px solid var(--rule);border-radius:8px;background:var(--soft);font:16px/1.4 system-ui,sans-serif" placeholder="Pegá acá varias líneas, una por etiqueta"></textarea>
 <div class="row" style="margin-top:8px"><button class="btn" id="implista" style="flex:2">Imprimir lista</button><button class="btn" id="copl" style="flex:1">Copiar lista</button></div>
@@ -241,6 +241,16 @@ $('fadd').onclick=()=>{
  $('lista').value=($('lista').value.trim()?$('lista').value.trim()+'\n':'')+l;ls.set('lista',$('lista').value);
  $('fnom').value='';$('frp').value='';$('fnota').value='';$('fbms').checked=false;$('fcab').checked=false;prevForm();
  $('fprev').textContent='Agregada: '+l;$('fprev').style.color='';$('fnom').focus();
+};
+$('fimp').onclick=async()=>{
+ if(!$('fnom').value.trim()){$('fprev').textContent='Falta el nombre.';$('fprev').style.color='#c0392b';return}
+ if(!cli){est('Primero tocá «Conectar impresora».');$('fprev').textContent='Primero conectá la impresora (botón de arriba).';$('fprev').style.color='#c0392b';return}
+ if(ocupado)return;
+ const l=lineaForm();$('txt').value=l.slice(0,38);dibujar();
+ bloquear(true);$('fimp').disabled=true;
+ const ok=await imprimirUna();
+ bloquear(false);$('fimp').disabled=false;
+ if(ok){$('fnom').value='';$('frp').value='';$('fnota').value='';$('fbms').checked=false;$('fcab').checked=false;prevForm();$('fprev').textContent='Impresa: '+l;$('fprev').style.color='';}
 };
 $('copl').onclick=async()=>{try{await navigator.clipboard.writeText($('lista').value);est('Lista copiada.')}catch(_){est('No pude copiar. Mantené apretado el casillero y copiá a mano.')}};
 prevForm();
