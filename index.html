@@ -43,8 +43,13 @@ small{opacity:.75}
 </div>
 <button class="btn" id="con" style="margin-top:18px;width:100%">Conectar impresora</button>
 <label style="display:flex;gap:10px;align-items:center;font-weight:400;margin-top:16px"><input type="checkbox" id="leer" style="width:22px;height:22px" checked>Leer el chip antes de cada impresión</label>
-<button class="big" id="imp" style="margin-top:8px">Imprimir</button>
+<div class="row" style="margin-top:8px;align-items:stretch"><label for="cop" style="margin:0;align-self:center">Copias</label><input type="text" id="cop" inputmode="numeric" value="1" style="width:70px;text-align:center"><button class="big" id="imp" style="margin:0;flex:1">Imprimir</button></div>
 <div id="est">Sin conectar. Prendé la impresora y tocá «Conectar impresora».</div>
+<h2 style="font:700 22px/1.2 Poppins,sans-serif;margin:28px 0 4px">Imprimir una imagen</h2>
+<small>Para etiquetas ya armadas, como las que te dibuja Claude. Ideal de 320 por 96 puntos.</small>
+<input type="file" id="fimg" accept="image/*" style="display:block;margin-top:10px;font-size:16px">
+<div class="prev" id="previmg" style="display:none"><canvas id="cvimg" width="320" height="96"></canvas></div>
+<div class="row" style="margin-top:8px"><label for="copimg" style="margin:0">Copias</label><input type="text" id="copimg" inputmode="numeric" value="1" style="width:70px;text-align:center"><button class="btn" id="impimg" style="flex:1;font-weight:700;background:var(--teal);color:#fff;border:0">Imprimir imagen</button></div>
 <h2 style="font:700 22px/1.2 Poppins,sans-serif;margin:28px 0 4px">Cargar batería probada</h2>
 <small>Dictá con el micrófono del teclado. Cada batería se suma como un renglón a la lista de abajo.</small>
 <label for="fnom">Nombre</label>
@@ -171,19 +176,31 @@ async function esperarChip(pre){
  }
  return false;
 }
-async function imprimirUna(pre){
- cargar();dibujar();
+async function imprimirUna(pre,o){
+ o=o||{};const lienzo=o.canvas||cv,contar=o.contar!==false,copias=Math.max(1,Math.min(50,o.copias||1));
+ if(contar){cargar();dibujar()}
+ for(let c=1;c<=copias;c++){
+  const tag=(pre?pre+' · ':'')+(copias>1?'COPIA '+c+' DE '+copias:'');
+  const ok=await imprimirCopia(tag,lienzo,contar?nn():'imagen');
+  if(!ok){if(c>1)est($('est').textContent+' Salieron '+(c-1)+' de '+copias+' copias.');return false}
+  if(c<copias)await pausa(300);
+ }
+ if(contar){if(n<99)n++;guardar();$('txt').value='';ls.set('txt2','');dibujar()}
+ if(copias>1)est('Listo, salieron '+copias+' copias.');
+ return true;
+}
+async function imprimirCopia(pre,lienzo,nom){
  if($('leer').checked){
   est('Leyendo el chip…');
-  const ok=await esperarChip(pre);
+  const ok=await esperarChip(pre||'');
   if(cancelado){aviso('');est('Impresión cancelada. El número no avanzó.');return false}
   if(!ok){aviso('');est('No apareció el chip a tiempo. El número no avanzó.');return false}
   for(let i=2;i>0;i--){if(cancelado){aviso('');est('Impresión cancelada. El número no avanzó.');return false}aviso('SOLTÁ EL CHIP · '+i+PIE,'#2e7d32',i===2?[500]:0);est('Chip leído. Soltalo ya… imprimo en '+i);await pausa(700)}
  }
  if(cancelado){aviso('');est('Impresión cancelada.');return false}
- imprimiendo=true;est('Imprimiendo la número '+nn()+'…');aviso('IMPRIMIENDO '+nn()+'…','#37474f');
+ imprimiendo=true;est('Imprimiendo '+nom+'…');aviso('IMPRIMIENDO '+(pre?pre+' · ':'')+nom+'…','#37474f');
  try{
-  const enc=lib.ImageEncoder.encodeCanvas(cv,'left');
+  const enc=lib.ImageEncoder.encodeCanvas(lienzo,'left');
   const tipo=cli.getPrintTaskType()??'D110';
   const task=cli.abstraction.newPrintTask(tipo,{totalPages:1,density:3,labelType:lib.LabelType.WithGaps,statusPollIntervalMs:100,statusTimeoutMs:8000});
   const conTope=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('la impresora no respondió (¿luz roja?)')),ms))]);
@@ -191,19 +208,19 @@ async function imprimirUna(pre){
   await conTope(task.printPage(enc,1),15000);
   await conTope(task.waitForFinished(),15000);
   await conTope(cli.abstraction.printEnd(),5000);
-  est('Listo, salió la '+nn()+'.');
-  if(n<99)n++;guardar();
-  $('txt').value='';ls.set('txt2','');
-  dibujar();aviso('');imprimiendo=false;
+  est('Listo, salió '+nom+'.');
+  aviso('');imprimiendo=false;
   return true;
  }catch(e){imprimiendo=false;const m=String(e.message||e);est((/rfid/i.test(m)?'La impresora perdió el chip: acercalo al círculo y probá de nuevo. ':'Falló la impresión: '+m+'. ')+'El número no avanzó.');try{await cli.abstraction.printEnd()}catch(_){}aviso('');if(navigator.vibrate)try{navigator.vibrate([400,150,400])}catch(_){};return false}
 }
 let ocupado=false;
 function bloquear(b){ocupado=b;if(b)cancelado=false;$('imp').disabled=b;$('implista').disabled=b}
+const numCop=id=>Math.max(1,Math.min(50,parseInt($(id).value)||1));
 $('imp').onclick=async()=>{
  if(!cli){est('Primero tocá «Conectar impresora».');return}
  if(ocupado)return;bloquear(true);
- await imprimirUna();
+ await imprimirUna('',{copias:numCop('cop')});
+ $('cop').value='1';
  bloquear(false);
 };
 $('implista').onclick=async()=>{
@@ -251,6 +268,30 @@ $('fimp').onclick=async()=>{
  const ok=await imprimirUna();
  bloquear(false);$('fimp').disabled=false;
  if(ok){$('fnom').value='';$('frp').value='';$('fnota').value='';$('fbms').checked=false;$('fcab').checked=false;prevForm();$('fprev').textContent='Impresa: '+l;$('fprev').style.color='';}
+};
+const cvi=$('cvimg'),cxi=cvi.getContext('2d');let hayImg=false;
+$('fimg').onchange=()=>{
+ const f=$('fimg').files[0];if(!f)return;
+ const img=new Image();
+ img.onload=()=>{
+  cxi.fillStyle='#fff';cxi.fillRect(0,0,320,96);
+  cxi.save();
+  if(img.height>img.width){cxi.translate(320,0);cxi.rotate(Math.PI/2);cxi.drawImage(img,0,0,96,320)}
+  else cxi.drawImage(img,0,0,320,96);
+  cxi.restore();
+  const d=cxi.getImageData(0,0,320,96),p=d.data;
+  for(let i=0;i<p.length;i+=4){const a=p[i+3]/255,g=(p[i]*.3+p[i+1]*.59+p[i+2]*.11)*a+255*(1-a),v=g<160?0:255;p[i]=p[i+1]=p[i+2]=v;p[i+3]=255}
+  cxi.putImageData(d,0,0);
+  $('previmg').style.display='block';hayImg=true;URL.revokeObjectURL(img.src);
+ };
+ img.src=URL.createObjectURL(f);
+};
+$('impimg').onclick=async()=>{
+ if(!hayImg){est('Primero elegí una imagen.');return}
+ if(!cli){est('Primero tocá «Conectar impresora».');return}
+ if(ocupado)return;bloquear(true);$('impimg').disabled=true;
+ await imprimirUna('',{canvas:cvi,contar:false,copias:numCop('copimg')});
+ bloquear(false);$('impimg').disabled=false;
 };
 $('copl').onclick=async()=>{try{await navigator.clipboard.writeText($('lista').value);est('Lista copiada.')}catch(_){est('No pude copiar. Mantené apretado el casillero y copiá a mano.')}};
 prevForm();
